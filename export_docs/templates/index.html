@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>AAYU EXIM — Export Documents</title>
+<style>
+/* ── Design tokens ── */
+:root{
+  --ink:     #1a1f2e;
+  --ink2:    #4a5568;
+  --ink3:    #8795a8;
+  --border:  #e2e8f0;
+  --bg:      #f7f8fc;
+  --white:   #ffffff;
+  --accent:  #1a56db;
+  --accent2: #1e429f;
+  --green:   #057a55;
+  --amber:   #b45309;
+  --red:     #c81e1e;
+  --tile:    #f0f4ff;
+  --radius:  8px;
+  --shadow:  0 1px 3px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.06);
+  --shadow-md: 0 4px 12px rgba(0,0,0,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6}
+h1{font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
+h2{font-size:1.1rem;font-weight:600}
+h3{font-size:.95rem;font-weight:600}
+
+/* ── Layout ── */
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:220px;background:var(--ink);padding:0;display:flex;flex-direction:column;z-index:100}
+.sidebar-brand{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.sidebar-brand .logo{font-size:1.1rem;font-weight:800;color:#fff;letter-spacing:.04em}
+.sidebar-brand .sub{font-size:.7rem;color:rgba(255,255,255,.45);margin-top:2px;text-transform:uppercase;letter-spacing:.08em}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 18px;color:rgba(255,255,255,.65);cursor:pointer;font-size:.85rem;transition:all .15s;border-left:3px solid transparent}
+.nav-item:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav-item.active{background:rgba(26,86,219,.35);color:#fff;border-left-color:var(--accent)}
+.nav-icon{width:18px;text-align:center;opacity:.8}
+.main{margin-left:220px;padding:28px 32px;min-height:100vh}
+
+/* ── Page sections ── */
+.page{display:none}.page.active{display:block}
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.breadcrumb{font-size:.8rem;color:var(--ink3);margin-bottom:4px}
+
+/* ── Stat cards ── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+.stat-card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+.stat-card .label{font-size:.75rem;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.stat-card .value{font-size:1.6rem;font-weight:700;color:var(--ink)}
+.stat-card .sub{font-size:.75rem;color:var(--ink3);margin-top:3px}
+
+/* ── Table ── */
+.card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.card-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+table{width:100%;border-collapse:collapse}
+th{background:var(--bg);padding:10px 16px;text-align:left;font-size:.75rem;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--border)}
+td{padding:11px 16px;border-bottom:1px solid var(--border);font-size:.85rem}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#f9faff}
+.status-badge{display:inline-block;padding:2px 10px;border-radius:100px;font-size:.72rem;font-weight:600;text-transform:capitalize}
+.status-draft    {background:#fef3c7;color:var(--amber)}
+.status-finalized{background:#d1fae5;color:var(--green)}
+.status-shipped  {background:#dbeafe;color:var(--accent2)}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:6px;font-size:.83rem;font-weight:500;cursor:pointer;border:none;transition:all .15s;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:var(--accent2)}
+.btn-outline{background:#fff;color:var(--ink);border:1px solid var(--border)}.btn-outline:hover{background:var(--bg)}
+.btn-ghost{background:transparent;color:var(--ink2);padding:6px 10px}.btn-ghost:hover{background:var(--bg)}
+.btn-danger{background:#fee2e2;color:var(--red)}.btn-danger:hover{background:#fecaca}
+.btn-sm{padding:5px 10px;font-size:.78rem}
+.btn-icon{padding:6px;border-radius:6px;background:transparent;border:none;cursor:pointer;color:var(--ink2);transition:background .15s}
+.btn-icon:hover{background:var(--bg)}
+
+/* ── Forms ── */
+.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.form-grid.cols-2{grid-template-columns:repeat(2,1fr)}
+.form-grid.cols-4{grid-template-columns:repeat(4,1fr)}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-group.span-2{grid-column:span 2}
+.form-group.span-3{grid-column:span 3}
+.form-group.span-4{grid-column:span 4}
+label{font-size:.77rem;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
+input,select,textarea{padding:8px 11px;border:1px solid var(--border);border-radius:6px;font-size:.85rem;color:var(--ink);background:#fff;width:100%;outline:none;transition:border .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(26,86,219,.12)}
+textarea{resize:vertical;min-height:64px}
+
+/* ── Section dividers inside forms ── */
+.form-section{margin-bottom:28px}
+.form-section-title{font-size:.7rem;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:14px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+
+/* ── Dynamic rows ── */
+.dynamic-table{width:100%;border-collapse:collapse;margin-top:8px}
+.dynamic-table th{background:var(--bg);padding:7px 10px;font-size:.72rem;font-weight:600;color:var(--ink3);text-transform:uppercase;border:1px solid var(--border)}
+.dynamic-table td{padding:5px 8px;border:1px solid var(--border)}
+.dynamic-table input,.dynamic-table select{border:none;border-radius:0;padding:5px 6px;background:transparent;font-size:.83rem}
+.dynamic-table input:focus,.dynamic-table select:focus{background:#fff;border-radius:4px;border:1px solid var(--accent)}
+
+/* ── Modal ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:1000;align-items:flex-start;justify-content:center;padding-top:48px;overflow-y:auto}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:12px;box-shadow:var(--shadow-md);width:min(900px,95vw);max-height:90vh;overflow-y:auto}
+.modal-header{padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;z-index:1}
+.modal-body{padding:24px}
+.modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;background:#fff;position:sticky;bottom:0}
+
+/* ── Document preview ── */
+.doc-preview{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:32px 40px;font-family:'Times New Roman',serif;font-size:11pt;line-height:1.5;max-width:860px;margin:0 auto}
+.doc-title{text-align:center;font-size:14pt;font-weight:bold;text-transform:uppercase;margin-bottom:4px}
+.doc-subtitle{text-align:center;font-size:9pt;margin-bottom:16px}
+.doc-header-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid #000;margin-bottom:0}
+.doc-cell{border:1px solid #000;padding:6px 10px;font-size:9pt}
+.doc-cell .lbl{font-size:8pt;font-weight:bold;text-transform:uppercase;color:#444}
+.doc-table{width:100%;border-collapse:collapse;margin-top:0}
+.doc-table th,.doc-table td{border:1px solid #000;padding:5px 8px;font-size:9pt}
+.doc-table th{background:#f0f0f0;font-weight:bold;text-align:center}
+.doc-table td.right{text-align:right}
+.doc-table td.center{text-align:center}
+.doc-total-row td{font-weight:bold;background:#f0f0f0}
+
+/* ── Tabs ── */
+.tabs{display:flex;gap:2px;border-bottom:2px solid var(--border);margin-bottom:20px}
+.tab{padding:8px 18px;cursor:pointer;font-size:.83rem;font-weight:500;color:var(--ink3);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s}
+.tab:hover{color:var(--ink)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-content{display:none}.tab-content.active{display:block}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast-msg{background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-size:.83rem;box-shadow:var(--shadow-md);animation:slideUp .2s ease;max-width:320px}
+.toast-msg.success{background:var(--green)}
+.toast-msg.error{background:var(--red)}
+@keyframes slideUp{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+/* ── Print ── */
+@media print{.sidebar,.modal-header,.modal-footer,#toast,.btn,.page-header{display:none!important}.main{margin:0;padding:0}.doc-preview{border:none;padding:20px}}
+</style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <div class="logo">AAYU EXIM</div>
+    <div class="sub">Export Documents</div>
+  </div>
+  <div class="nav-item active" onclick="showPage('dashboard')">
+    <span class="nav-icon">📊</span> Dashboard
+  </div>
+  <div class="nav-item" onclick="showPage('shipments')">
+    <span class="nav-icon">📦</span> Shipments
+  </div>
+  <div class="nav-item" onclick="showPage('buyers')">
+    <span class="nav-icon">🏢</span> Buyers
+  </div>
+  <div class="nav-item" onclick="showPage('products')">
+    <span class="nav-icon">🏷️</span> Products
+  </div>
+</nav>
+
+<!-- ═══ MAIN ═══ -->
+<main class="main">
+
+  <!-- ── DASHBOARD ── -->
+  <div id="page-dashboard" class="page active">
+    <div class="page-header">
+      <div>
+        <div class="breadcrumb">Home</div>
+        <h1>Dashboard</h1>
+      </div>
+      <button class="btn btn-primary" onclick="openModal('new')">＋ New Shipment</button>
+    </div>
+    <div class="stats" id="dash-stats">
+      <div class="stat-card"><div class="label">Total Shipments</div><div class="value" id="stat-total">—</div></div>
+      <div class="stat-card"><div class="label">Finalized</div><div class="value" id="stat-final">—</div></div>
+      <div class="stat-card"><div class="label">Shipped</div><div class="value" id="stat-shipped">—</div></div>
+      <div class="stat-card"><div class="label">Total FOB (USD)</div><div class="value" id="stat-fob">—</div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>Recent Shipments</h2></div>
+      <table>
+        <thead><tr><th>Invoice No</th><th>Date</th><th>Buyer</th><th>Destination</th><th>Containers</th><th>FOB (USD)</th><th>Status</th><th></th></tr></thead>
+        <tbody id="dash-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── SHIPMENTS ── -->
+  <div id="page-shipments" class="page">
+    <div class="page-header">
+      <div><div class="breadcrumb">Home</div><h1>All Shipments</h1></div>
+      <button class="btn btn-primary" onclick="openModal('new')">＋ New Shipment</button>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>Shipments</h2><input style="width:240px" placeholder="Search…" oninput="filterTable(this.value)"/></div>
+      <table>
+        <thead><tr><th>Invoice No</th><th>Date</th><th>Buyer</th><th>Destination</th><th>Containers</th><th>FOB (USD)</th><th>Gross Wt (kg)</th><th>Status</th><th></th></tr></thead>
+        <tbody id="ship-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── BUYERS ── -->
+  <div id="page-buyers" class="page">
+    <div class="page-header">
+      <div><div class="breadcrumb">Home</div><h1>Buyers / Consignees</h1></div>
+      <button class="btn btn-primary" onclick="openBuyerModal()">＋ Add Buyer</button>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Company</th><th>City</th><th>Country</th></tr></thead>
+        <tbody id="buyers-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── PRODUCTS ── -->
+  <div id="page-products" class="page">
+    <div class="page-header">
+      <div><div class="breadcrumb">Home</div><h1>Products Catalog</h1></div>
+      <button class="btn btn-primary" onclick="openProductModal()">＋ Add Product</button>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Description</th><th>HSN</th><th>Unit</th><th>Pcs/Box</th><th>SQM/Box</th><th>Net Wt/Box</th></tr></thead>
+        <tbody id="products-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<!-- ═══ SHIPMENT MODAL ═══ -->
+<div class="modal-overlay" id="shipment-modal">
+<div class="modal">
+  <div class="modal-header">
+    <h2 id="modal-title">New Shipment</h2>
+    <button class="btn-icon" onclick="closeModal()">✕</button>
+  </div>
+  <div class="modal-body">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('basic')">Basic Info</div>
+      <div class="tab" onclick="switchTab('goods')">Goods & Containers</div>
+      <div class="tab" onclick="switchTab('customs')">Customs & Finance</div>
+    </div>
+
+    <!-- TAB: Basic Info -->
+    <div class="tab-content active" id="tab-basic">
+      <div class="form-section">
+        <div class="form-section-title">Invoice Details</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Invoice No *</label><input id="f-invoice-no" placeholder="EXP/016/25-26"/></div>
+          <div class="form-group"><label>Invoice Date *</label><input id="f-invoice-date" type="date"/></div>
+          <div class="form-group"><label>Export Ref No</label><input id="f-export-ref-no"/></div>
+          <div class="form-group"><label>Export Ref Date</label><input id="f-export-ref-date" type="date"/></div>
+          <div class="form-group"><label>Status</label>
+            <select id="f-status">
+              <option value="draft">Draft</option>
+              <option value="finalized">Finalized</option>
+              <option value="shipped">Shipped</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Payment Terms</label><input id="f-payment-terms" placeholder="40% Advance &amp; Remain Before Delivery"/></div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Consigner</div>
+        <div class="form-grid cols-2">
+          <div class="form-group"><label>Consigner *</label>
+            <select id="f-consigner-id"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Buyer / Consignee</div>
+        <div class="form-grid cols-2">
+          <div class="form-group"><label>Buyer *</label><select id="f-buyer-id"></select></div>
+          <div class="form-group"><label>Notify Party</label><select id="f-notify-id"><option value="">— None —</option></select></div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Logistics</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Pre-carriage</label><input id="f-pre-carriage" value="ROAD"/></div>
+          <div class="form-group"><label>Place of Receipt</label><input id="f-place-receipt" placeholder="MORBI [RAJKOT]"/></div>
+          <div class="form-group"><label>Country of Origin</label><input id="f-country-origin" value="INDIA"/></div>
+          <div class="form-group"><label>Port of Loading</label><input id="f-port-loading" placeholder="MUNDRA - INDIA"/></div>
+          <div class="form-group"><label>Port of Discharge</label><input id="f-port-discharge" placeholder="BEIRA - MOZAMBIQUE"/></div>
+          <div class="form-group"><label>Final Destination</label><input id="f-final-dest" placeholder="BEIRA - MOZAMBIQUE"/></div>
+          <div class="form-group"><label>Country of Destination</label><input id="f-country-dest" placeholder="MOZAMBIQUE"/></div>
+          <div class="form-group"><label>Nature of Contract</label><input id="f-nature-contract" placeholder="FOB - MUNDRA - INDIA"/></div>
+          <div class="form-group"><label>No. of Containers</label><input id="f-containers-desc" placeholder="2 X 20FT FCL"/></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: Goods & Containers -->
+    <div class="tab-content" id="tab-goods">
+      <div class="form-section">
+        <div class="form-section-title">Line Items</div>
+        <table class="dynamic-table" id="items-table">
+          <thead><tr><th>#</th><th>Product</th><th>HSN</th><th>Pallets</th><th>Boxes</th><th>SQM</th><th>Unit</th><th>Rate (USD)</th><th>Total (USD)</th><th></th></tr></thead>
+          <tbody id="items-body"></tbody>
+        </table>
+        <button class="btn btn-outline btn-sm" style="margin-top:10px" onclick="addItemRow()">＋ Add Item</button>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Containers</div>
+        <table class="dynamic-table" id="containers-table">
+          <thead><tr><th>Seq</th><th>Container No</th><th>Line Seal No</th><th>RFID Seal No</th><th>Excise Seal No</th><th>Pallets</th><th>Boxes</th><th>Net Wt (kg)</th><th>Gross Wt (kg)</th><th></th></tr></thead>
+          <tbody id="containers-body"></tbody>
+        </table>
+        <button class="btn btn-outline btn-sm" style="margin-top:10px" onclick="addContainerRow()">＋ Add Container</button>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Manufacturer (Self-sealing Annexure)</div>
+        <div class="form-grid cols-2">
+          <div class="form-group"><label>Manufacturer</label><select id="f-manufacturer-id"><option value="">— None —</option></select></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: Customs & Finance -->
+    <div class="tab-content" id="tab-customs">
+      <div class="form-section">
+        <div class="form-section-title">Financial</div>
+        <div class="form-grid cols-4">
+          <div class="form-group"><label>Currency</label><input id="f-currency" value="USD"/></div>
+          <div class="form-group"><label>Exchange Rate (₹)</label><input id="f-exr" type="number" step="0.01" placeholder="92.55"/></div>
+          <div class="form-group"><label>Insurance (USD)</label><input id="f-insurance" type="number" step="0.01" value="0"/></div>
+          <div class="form-group"><label>Sea Freight (USD)</label><input id="f-freight" type="number" step="0.01" value="0"/></div>
+          <div class="form-group"><label>Discount (USD)</label><input id="f-discount" type="number" step="0.01" value="0"/></div>
+          <div class="form-group"><label>IGST Rate (%)</label><input id="f-igst-rate" type="number" step="0.01" value="18"/></div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Customs / Self-sealing Permission</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Permission No</label><input id="f-perm-no"/></div>
+          <div class="form-group"><label>Permission Date</label><input id="f-perm-date" type="date"/></div>
+          <div class="form-group"><label>Expiry</label><input id="f-perm-expiry" placeholder="ONE TIME"/></div>
+          <div class="form-group span-3"><label>Issuing Authority</label><textarea id="f-perm-auth" rows="2"></textarea></div>
+          <div class="form-group"><label>BIN No</label><input id="f-bin"/></div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Supplier Invoice (Purchase Side)</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Supplier Name</label><input id="si-name"/></div>
+          <div class="form-group"><label>Supplier GSTIN</label><input id="si-gstin"/></div>
+          <div class="form-group"><label>Supplier Invoice No</label><input id="si-inv-no"/></div>
+          <div class="form-group"><label>LUT No</label><input id="si-lut"/></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-footer">
+    <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+    <button class="btn btn-primary" onclick="saveShipment()">💾 Save Shipment</button>
+  </div>
+</div>
+</div>
+
+<!-- ═══ DOCUMENT VIEW MODAL ═══ -->
+<div class="modal-overlay" id="doc-modal">
+<div class="modal" style="max-width:920px">
+  <div class="modal-header">
+    <h2 id="doc-modal-title">Document Preview</h2>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-outline btn-sm" onclick="window.print()">🖨 Print</button>
+      <button class="btn-icon" onclick="document.getElementById('doc-modal').classList.remove('open')">✕</button>
+    </div>
+  </div>
+  <div class="modal-body" id="doc-content"></div>
+</div>
+</div>
+
+<!-- ═══ BUYER MODAL ═══ -->
+<div class="modal-overlay" id="buyer-modal">
+<div class="modal" style="max-width:540px">
+  <div class="modal-header"><h2>Add Buyer</h2><button class="btn-icon" onclick="document.getElementById('buyer-modal').classList.remove('open')">✕</button></div>
+  <div class="modal-body">
+    <div class="form-grid cols-2">
+      <div class="form-group span-2"><label>Company Name *</label><input id="b-name"/></div>
+      <div class="form-group span-2"><label>Address Line 1</label><input id="b-addr1"/></div>
+      <div class="form-group span-2"><label>Address Line 2</label><input id="b-addr2"/></div>
+      <div class="form-group"><label>City</label><input id="b-city"/></div>
+      <div class="form-group"><label>Country</label><input id="b-country"/></div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-outline" onclick="document.getElementById('buyer-modal').classList.remove('open')">Cancel</button>
+    <button class="btn btn-primary" onclick="saveBuyer()">Save</button>
+  </div>
+</div>
+</div>
+
+<!-- ═══ PRODUCT MODAL ═══ -->
+<div class="modal-overlay" id="product-modal">
+<div class="modal" style="max-width:540px">
+  <div class="modal-header"><h2>Add Product</h2><button class="btn-icon" onclick="document.getElementById('product-modal').classList.remove('open')">✕</button></div>
+  <div class="modal-body">
+    <div class="form-grid cols-2">
+      <div class="form-group span-2"><label>Description *</label><textarea id="p-desc" rows="2"></textarea></div>
+      <div class="form-group"><label>HSN Code</label><input id="p-hsn"/></div>
+      <div class="form-group"><label>Unit</label><input id="p-unit" value="SQM"/></div>
+      <div class="form-group"><label>Pcs Per Box</label><input id="p-pcs" type="number"/></div>
+      <div class="form-group"><label>SQM Per Box</label><input id="p-sqm" type="number" step="0.0001"/></div>
+      <div class="form-group"><label>Net Wt Per Box (kg)</label><input id="p-net" type="number" step="0.001"/></div>
+      <div class="form-group"><label>Gross Wt Per Box (kg)</label><input id="p-gross" type="number" step="0.001"/></div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-outline" onclick="document.getElementById('product-modal').classList.remove('open')">Cancel</button>
+    <button class="btn btn-primary" onclick="saveProduct()">Save</button>
+  </div>
+</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API = 'http://localhost:5000/api';
+let allShipments = [], allProducts = [], allBuyers = [], allNotify = [], allConsigners = [], allManufacturers = [];
+let editingId = null;
+
+// ── Navigation ──
+function showPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    if(n.textContent.toLowerCase().includes(name.toLowerCase())) n.classList.add('active');
+  });
+  if(name==='dashboard'||name==='shipments') loadShipments();
+  if(name==='buyers') loadBuyers();
+  if(name==='products') loadProducts();
+}
+
+// ── Toast ──
+function toast(msg,type=''){
+  const d=document.createElement('div');
+  d.className='toast-msg '+(type||'');
+  d.textContent=msg;
+  document.getElementById('toast').appendChild(d);
+  setTimeout(()=>d.remove(),3500);
+}
+
+// ── Tabs ──
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const names=['basic','goods','customs'];
+    t.classList.toggle('active',names[i]===name);
+  });
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+// ── Load reference data ──
+async function loadRef(){
+  [allConsigners,allBuyers,allNotify,allProducts,allManufacturers] = await Promise.all([
+    fetch(API+'/consigners').then(r=>r.json()),
+    fetch(API+'/buyers').then(r=>r.json()),
+    fetch(API+'/notify-parties').then(r=>r.json()),
+    fetch(API+'/products').then(r=>r.json()),
+    fetch(API+'/manufacturers').then(r=>r.json()),
+  ]);
+  populateSelect('f-consigner-id', allConsigners, 'id', 'company_name');
+  populateSelect('f-buyer-id', allBuyers, 'id', 'company_name');
+  populateSelect('f-notify-id', allNotify, 'id', 'company_name', true);
+  populateSelect('f-manufacturer-id', allManufacturers, 'id', 'company_name', true);
+  loadShipments();
+}
+
+function populateSelect(id, arr, valKey, lblKey, nullable=false){
+  const s=document.getElementById(id); if(!s)return;
+  s.innerHTML=(nullable?'<option value="">— None —</option>':'');
+  arr.forEach(o=>{ const op=new Option(o[lblKey],o[valKey]); s.appendChild(op); });
+}
+
+// ── Shipments ──
+async function loadShipments(){
+  allShipments = await fetch(API+'/shipments').then(r=>r.json());
+  renderShipmentsTable('dash-table', allShipments.slice(0,8));
+  renderShipmentsTable('ship-table', allShipments);
+  // Stats
+  document.getElementById('stat-total').textContent  = allShipments.length;
+  document.getElementById('stat-final').textContent  = allShipments.filter(s=>s.status==='finalized').length;
+  document.getElementById('stat-shipped').textContent= allShipments.filter(s=>s.status==='shipped').length;
+  const fob = allShipments.reduce((a,s)=>a+(parseFloat(s.fob_value_usd)||0),0);
+  document.getElementById('stat-fob').textContent    = '$'+fob.toLocaleString('en-IN',{maximumFractionDigits:0});
+}
+
+function renderShipmentsTable(tbodyId, rows){
+  const tb=document.getElementById(tbodyId);
+  if(!tb)return;
+  tb.innerHTML = rows.map(s=>`
+    <tr>
+      <td><strong>${s.invoice_no}</strong></td>
+      <td>${fmt(s.invoice_date)}</td>
+      <td>${s.buyer_name||'—'}</td>
+      <td>${s.destination_country||'—'}</td>
+      <td>${s.no_of_containers||'—'}</td>
+      <td>$${num(s.fob_value_usd)}</td>
+      ${tbodyId==='ship-table'?`<td>${num(s.total_gross_weight)} kg</td>`:''}
+      <td><span class="status-badge status-${s.status}">${s.status}</span></td>
+      <td>
+        <button class="btn-icon" title="View Docs" onclick="showDocs(${s.id})">📄</button>
+        <button class="btn-icon" title="Edit" onclick="openModal(${s.id})">✏️</button>
+        <button class="btn-icon" title="Delete" onclick="deleteShipment(${s.id})">🗑</button>
+      </td>
+    </tr>`).join('');
+}
+
+function fmt(d){return d?d.slice(0,10):'—'}
+function num(v){return v!=null?parseFloat(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):'0.00'}
+
+function filterTable(q){
+  const filtered=allShipments.filter(s=>
+    (s.invoice_no||'').toLowerCase().includes(q.toLowerCase())||
+    (s.buyer_name||'').toLowerCase().includes(q.toLowerCase())||
+    (s.destination_country||'').toLowerCase().includes(q.toLowerCase())
+  );
+  renderShipmentsTable('ship-table',filtered);
+}
+
+// ── Item rows ──
+let itemIdx=0;
+function addItemRow(item={}){
+  const idx=itemIdx++;
+  const opts=allProducts.map(p=>`<option value="${p.id}" ${item.product_id==p.id?'selected':''}>${p.description}</option>`).join('');
+  const tr=document.createElement('tr');
+  tr.dataset.idx=idx;
+  tr.innerHTML=`
+    <td>${idx+1}</td>
+    <td><select class="i-product" style="min-width:200px" onchange="fillItemFromProduct(this,${idx})"><option value="">— Select —</option>${opts}</select></td>
+    <td><input class="i-hsn" value="${item.hsn_code||''}" style="width:80px"/></td>
+    <td><input class="i-pallets" type="number" value="${item.pallets||0}" style="width:60px" oninput="calcLine(${idx})"/></td>
+    <td><input class="i-boxes"   type="number" value="${item.boxes||0}"   style="width:60px" oninput="calcLine(${idx})"/></td>
+    <td><input class="i-sqm"     type="number" step="0.01" value="${item.sqm||0}" style="width:70px"/></td>
+    <td><input class="i-unit"    value="${item.unit||'SQM'}" style="width:50px"/></td>
+    <td><input class="i-rate"    type="number" step="0.01" value="${item.rate_usd||0}" style="width:70px" oninput="calcLine(${idx})"/></td>
+    <td><input class="i-total"   type="number" step="0.01" value="${item.total_usd||0}" style="width:80px" readonly/></td>
+    <td><button class="btn-icon" onclick="this.closest('tr').remove()">✕</button></td>`;
+  document.getElementById('items-body').appendChild(tr);
+  if(item.product_id) tr.querySelector('.i-product').value=item.product_id;
+}
+
+function fillItemFromProduct(sel,idx){
+  const p=allProducts.find(x=>x.id==sel.value); if(!p)return;
+  const row=[...document.getElementById('items-body').children].find(r=>r.dataset.idx==idx);
+  if(!row)return;
+  row.querySelector('.i-hsn').value=p.hsn_code||'';
+  row.querySelector('.i-unit').value=p.unit||'SQM';
+}
+
+function calcLine(idx){
+  const row=[...document.getElementById('items-body').children].find(r=>r.dataset.idx==idx); if(!row)return;
+  const boxes=parseFloat(row.querySelector('.i-boxes').value)||0;
+  const rate =parseFloat(row.querySelector('.i-rate').value)||0;
+  const p=allProducts.find(x=>x.id==row.querySelector('.i-product').value);
+  if(p&&p.sqm_per_box) row.querySelector('.i-sqm').value=(boxes*p.sqm_per_box).toFixed(4);
+  row.querySelector('.i-total').value=(boxes*rate*(p?p.sqm_per_box:1)).toFixed(2);
+}
+
+// ── Container rows ──
+let cIdx=0;
+function addContainerRow(c={}){
+  const idx=cIdx++;
+  const tr=document.createElement('tr');
+  tr.innerHTML=`
+    <td><input class="c-seq" type="number" value="${c.seq_no||idx+1}" style="width:40px"/></td>
+    <td><input class="c-no"   value="${c.container_no||''}"  style="width:115px"/></td>
+    <td><input class="c-line" value="${c.line_seal_no||''}"  style="width:100px"/></td>
+    <td><input class="c-rfid" value="${c.rfid_seal_no||''}"  style="width:100px"/></td>
+    <td><input class="c-exc"  value="${c.excise_seal_no||''}" style="width:80px"/></td>
+    <td><input class="c-plt"  type="number" value="${c.pallets||0}"      style="width:55px"/></td>
+    <td><input class="c-box"  type="number" value="${c.boxes||0}"        style="width:55px"/></td>
+    <td><input class="c-net"  type="number" step="0.01" value="${c.net_weight||0}"   style="width:80px"/></td>
+    <td><input class="c-gross"type="number" step="0.01" value="${c.gross_weight||0}" style="width:80px"/></td>
+    <td><button class="btn-icon" onclick="this.closest('tr').remove()">✕</button></td>`;
+  document.getElementById('containers-body').appendChild(tr);
+}
+
+// ── Modal open/close ──
+async function openModal(idOrNew){
+  editingId=null;
+  document.getElementById('items-body').innerHTML='';
+  document.getElementById('containers-body').innerHTML='';
+  itemIdx=0; cIdx=0;
+  switchTab('basic');
+
+  if(idOrNew==='new'){
+    document.getElementById('modal-title').textContent='New Shipment';
+    document.getElementById('f-invoice-date').value=new Date().toISOString().slice(0,10);
+    addItemRow(); addContainerRow();
+  } else {
+    document.getElementById('modal-title').textContent='Edit Shipment';
+    editingId=idOrNew;
+    const s=await fetch(API+'/shipments/'+idOrNew).then(r=>r.json());
+    document.getElementById('f-invoice-no').value=s.invoice_no||'';
+    document.getElementById('f-invoice-date').value=fmt(s.invoice_date);
+    document.getElementById('f-export-ref-no').value=s.export_ref_no||'';
+    document.getElementById('f-export-ref-date').value=fmt(s.export_ref_date);
+    document.getElementById('f-status').value=s.status||'draft';
+    document.getElementById('f-payment-terms').value=s.payment_terms||'';
+    document.getElementById('f-consigner-id').value=s.consigner_id||'';
+    document.getElementById('f-buyer-id').value=s.buyer_id||'';
+    document.getElementById('f-notify-id').value=s.notify_party_id||'';
+    document.getElementById('f-manufacturer-id').value=s.manufacturer_id||'';
+    document.getElementById('f-pre-carriage').value=s.pre_carriage||'ROAD';
+    document.getElementById('f-place-receipt').value=s.place_of_receipt||'';
+    document.getElementById('f-country-origin').value=s.country_of_origin||'INDIA';
+    document.getElementById('f-port-loading').value=s.port_of_loading||'';
+    document.getElementById('f-port-discharge').value=s.port_of_discharge||'';
+    document.getElementById('f-final-dest').value=s.final_destination||'';
+    document.getElementById('f-country-dest').value=s.country_of_destination||'';
+    document.getElementById('f-nature-contract').value=s.nature_of_contract||'';
+    document.getElementById('f-containers-desc').value=s.no_of_containers||'';
+    document.getElementById('f-currency').value=s.currency||'USD';
+    document.getElementById('f-exr').value=s.exchange_rate||'';
+    document.getElementById('f-insurance').value=s.insurance_usd||0;
+    document.getElementById('f-freight').value=s.sea_freight_usd||0;
+    document.getElementById('f-discount').value=s.discount_usd||0;
+    document.getElementById('f-igst-rate').value=s.igst_rate||18;
+    document.getElementById('f-perm-no').value=s.permission_no||'';
+    document.getElementById('f-perm-date').value=fmt(s.permission_date);
+    document.getElementById('f-perm-expiry').value=s.permission_expiry||'';
+    document.getElementById('f-perm-auth').value=s.issuing_authority||'';
+    document.getElementById('f-bin').value=s.bin_no||'';
+    const si=s.supplier_invoices&&s.supplier_invoices[0]||{};
+    document.getElementById('si-name').value=si.supplier_name||'';
+    document.getElementById('si-gstin').value=si.supplier_gstin||'';
+    document.getElementById('si-inv-no').value=si.supplier_invoice_no||'';
+    document.getElementById('si-lut').value=si.lut_no||'';
+    (s.items||[]).forEach(i=>addItemRow(i));
+    (s.containers||[]).forEach(c=>addContainerRow(c));
+  }
+  document.getElementById('shipment-modal').classList.add('open');
+}
+
+function closeModal(){ document.getElementById('shipment-modal').classList.remove('open'); }
+
+// ── Collect form data ──
+function collectForm(){
+  const items=[...document.getElementById('items-body').querySelectorAll('tr')].map((r,i)=>({
+    sr_no:i+1,
+    product_id:r.querySelector('.i-product').value||null,
+    description:r.querySelector('.i-product').options[r.querySelector('.i-product').selectedIndex]?.text||'',
+    hsn_code:r.querySelector('.i-hsn').value,
+    pallets:parseFloat(r.querySelector('.i-pallets').value)||0,
+    boxes:parseFloat(r.querySelector('.i-boxes').value)||0,
+    sqm:parseFloat(r.querySelector('.i-sqm').value)||0,
+    unit:r.querySelector('.i-unit').value,
+    rate_usd:parseFloat(r.querySelector('.i-rate').value)||0,
+    total_usd:parseFloat(r.querySelector('.i-total').value)||0,
+  }));
+  const containers=[...document.getElementById('containers-body').querySelectorAll('tr')].map(r=>({
+    seq_no:parseInt(r.querySelector('.c-seq').value)||1,
+    container_no:r.querySelector('.c-no').value,
+    line_seal_no:r.querySelector('.c-line').value,
+    rfid_seal_no:r.querySelector('.c-rfid').value,
+    excise_seal_no:r.querySelector('.c-exc').value,
+    pallets:parseInt(r.querySelector('.c-plt').value)||0,
+    boxes:parseInt(r.querySelector('.c-box').value)||0,
+    net_weight:parseFloat(r.querySelector('.c-net').value)||0,
+    gross_weight:parseFloat(r.querySelector('.c-gross').value)||0,
+  }));
+  return {
+    invoice_no:document.getElementById('f-invoice-no').value.trim(),
+    invoice_date:document.getElementById('f-invoice-date').value,
+    export_ref_no:document.getElementById('f-export-ref-no').value,
+    export_ref_date:document.getElementById('f-export-ref-date').value||null,
+    status:document.getElementById('f-status').value,
+    payment_terms:document.getElementById('f-payment-terms').value,
+    consigner_id:parseInt(document.getElementById('f-consigner-id').value),
+    buyer_id:parseInt(document.getElementById('f-buyer-id').value),
+    notify_party_id:parseInt(document.getElementById('f-notify-id').value)||null,
+    manufacturer_id:parseInt(document.getElementById('f-manufacturer-id').value)||null,
+    pre_carriage:document.getElementById('f-pre-carriage').value,
+    place_of_receipt:document.getElementById('f-place-receipt').value,
+    country_of_origin:document.getElementById('f-country-origin').value,
+    port_of_loading:document.getElementById('f-port-loading').value,
+    port_of_discharge:document.getElementById('f-port-discharge').value,
+    final_destination:document.getElementById('f-final-dest').value,
+    country_of_destination:document.getElementById('f-country-dest').value,
+    nature_of_contract:document.getElementById('f-nature-contract').value,
+    no_of_containers:document.getElementById('f-containers-desc').value,
+    currency:document.getElementById('f-currency').value,
+    exchange_rate:parseFloat(document.getElementById('f-exr').value)||1,
+    insurance_usd:parseFloat(document.getElementById('f-insurance').value)||0,
+    sea_freight_usd:parseFloat(document.getElementById('f-freight').value)||0,
+    discount_usd:parseFloat(document.getElementById('f-discount').value)||0,
+    igst_rate:parseFloat(document.getElementById('f-igst-rate').value)||18,
+    permission_no:document.getElementById('f-perm-no').value,
+    permission_date:document.getElementById('f-perm-date').value||null,
+    permission_expiry:document.getElementById('f-perm-expiry').value,
+    issuing_authority:document.getElementById('f-perm-auth').value,
+    bin_no:document.getElementById('f-bin').value,
+    items, containers,
+    supplier_invoices:[{
+      supplier_name:document.getElementById('si-name').value,
+      supplier_gstin:document.getElementById('si-gstin').value,
+      supplier_invoice_no:document.getElementById('si-inv-no').value,
+      lut_no:document.getElementById('si-lut').value,
+    }],
+  };
+}
+
+async function saveShipment(){
+  const data=collectForm();
+  if(!data.invoice_no||!data.invoice_date||!data.buyer_id){
+    toast('Invoice No, Date and Buyer are required','error'); return;
+  }
+  const url=editingId?`${API}/shipments/${editingId}`:API+'/shipments';
+  const method=editingId?'PUT':'POST';
+  const res=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  if(res.ok){
+    toast(editingId?'Shipment updated':'Shipment created','success');
+    closeModal(); loadShipments();
+  } else {
+    const e=await res.json(); toast('Error: '+(e.error||'Unknown'),'error');
+  }
+}
+
+async function deleteShipment(id){
+  if(!confirm('Delete this shipment?')) return;
+  await fetch(API+'/shipments/'+id,{method:'DELETE'});
+  toast('Deleted'); loadShipments();
+}
+
+// ── Document generation ──
+async function showDocs(id){
+  const data=await fetch(API+'/shipments/'+id+'/export-invoice').then(r=>r.json());
+  document.getElementById('doc-modal-title').textContent='Documents — '+data.invoice_no;
+  document.getElementById('doc-content').innerHTML=buildDocTabs(data);
+  document.getElementById('doc-modal').classList.add('open');
+}
+
+function buildDocTabs(d){
+  const c=d.consigner||{}, b=d.buyer||{}, n=d.notify_party||{}, m=d.manufacturer||{};
+  const items=d.items||[], ctrs=d.containers||[];
+  const exr=parseFloat(d.exchange_rate)||1, igst=parseFloat(d.igst_rate)||18;
+  const fob_usd=parseFloat(d.fob_value_usd)||0;
+  const fob_inr=(fob_usd*exr).toFixed(2);
+  const igst_inr=(fob_usd*exr*igst/100).toFixed(2);
+  const rate_inr=items[0]?((parseFloat(items[0].rate_usd)||0)*exr).toFixed(2):'';
+
+  const hdr=(title,sub='SUPPLY MEANT FOR EXPORT WITH PAYMENT OF IGST')=>`
+    <div class="doc-title">${title}</div>
+    <div class="doc-subtitle">${sub}</div>`;
+
+  const party_section=`
+    <table class="doc-table" style="margin-bottom:0">
+      <tr>
+        <td style="width:50%" rowspan="2">
+          <div class="lbl">Consigner</div>
+          <strong>${c.company_name||''}</strong><br/>
+          ${c.address_line1||''}<br/>${c.address_line2||''}<br/>
+          ${c.city||''} - ${c.pincode||''} (${c.state||''}) ${c.country||''}<br/>
+          EMAIL: ${c.email||''} &nbsp; MOBILE: ${c.mobile||''}<br/>
+          GSTIN: ${c.gstin||''} &nbsp; PAN: ${c.pan||''}<br/>
+          IEC: ${c.iec||''} ${c.iec_authority||''}
+        </td>
+        <td>
+          <div class="lbl">Invoice No</div> ${d.invoice_no||''}
+          &nbsp;&nbsp;&nbsp; <div class="lbl" style="display:inline">DATE</div> ${fmt(d.invoice_date)}
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <div class="lbl">Export Ref No</div> ${d.export_ref_no||''} &nbsp;
+          <div class="lbl" style="display:inline">DATE</div> ${fmt(d.export_ref_date)}
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <div class="lbl">Consignee</div>
+          <strong>${b.company_name||''}</strong><br/>
+          ${b.address_line1||''}<br/>${b.address_line2||''}
+        </td>
+        <td>
+          <div class="lbl">Buyer if other than Consignee [Notify]</div>
+          <strong>${n.company_name||''}</strong><br/>
+          ${n.address_line1||''}<br/>${n.address_line2||''}
+        </td>
+      </tr>
+      <tr>
+        <td><div class="lbl">Pre Carriage</div>${d.pre_carriage||''} &nbsp; <div class="lbl" style="display:inline">Place of Receipt</div> ${d.place_of_receipt||''}</td>
+        <td><div class="lbl">Country of Origin</div>${d.country_of_origin||''} &nbsp; <div class="lbl" style="display:inline">Country of Destination</div> ${d.country_of_destination||''}</td>
+      </tr>
+      <tr>
+        <td><div class="lbl">Port of Loading</div>${d.port_of_loading||''}</td>
+        <td>
+          <div class="lbl">Bank Details</div>
+          ${c.bank_name||''}<br/>${c.bank_address||''}<br/>
+          A/C: ${c.account_no||''} &nbsp; SWIFT: ${c.swift_code||''}
+        </td>
+      </tr>
+      <tr>
+        <td><div class="lbl">Port of Discharge</div>${d.port_of_discharge||''}</td>
+        <td><div class="lbl">Final Destination</div>${d.final_destination||''}</td>
+      </tr>
+      <tr>
+        <td colspan="2"><div class="lbl">Container Details</div>${d.no_of_containers||''} &nbsp;&nbsp;
+          <div class="lbl" style="display:inline">Nature of Contract</div> ${d.nature_of_contract||''} &nbsp;&nbsp;
+          <div class="lbl" style="display:inline">Payment Terms</div> ${d.payment_terms||''}
+        </td>
+      </tr>
+    </table>`;
+
+  const goods_hdr_usd=`<table class="doc-table">
+    <tr><th>SR NO</th><th>Description Of Goods</th><th>HSNC</th><th>Pallets</th><th>Boxes</th><th>SQM</th><th>Rate USD Per</th><th>Total USD</th></tr>
+    ${items.map((i,n)=>`<tr><td class="center">${n+1}</td><td>${i.description||''}</td><td class="center">${i.hsn_code||''}</td><td class="center">${i.pallets||0}</td><td class="center">${i.boxes||0}</td><td class="right">${parseFloat(i.sqm).toFixed(2)}</td><td class="right">$${parseFloat(i.rate_usd).toFixed(2)} ${i.unit||''}</td><td class="right">$${parseFloat(i.total_usd).toFixed(2)}</td></tr>`).join('')}
+    <tr class="doc-total-row"><td colspan="3" class="center">TOTAL</td><td class="center">${d.total_pallets}</td><td class="center">${d.total_boxes}</td><td class="right">${(d.total_sqm||0).toFixed(2)}</td><td></td><td class="right">$${num(fob_usd)}</td></tr>
+  </table>`;
+
+  const goods_hdr_inr=`<table class="doc-table">
+    <tr><th>SR NO</th><th>Description Of Goods</th><th>HSNC</th><th>Pallets</th><th>Boxes</th><th>SQM</th><th>Rate INR Per</th><th>Total INR</th></tr>
+    ${items.map((i,n)=>`<tr><td class="center">${n+1}</td><td>${i.description||''}</td><td class="center">${i.hsn_code||''}</td><td class="center">${i.pallets||0}</td><td class="center">${i.boxes||0}</td><td class="right">${parseFloat(i.sqm).toFixed(2)}</td><td class="right">₹${rate_inr} ${i.unit||''}</td><td class="right">₹${num(fob_inr)}</td></tr>`).join('')}
+    <tr class="doc-total-row"><td colspan="3" class="center">TOTAL CIF VALUE</td><td class="center">${d.total_pallets}</td><td class="center">${d.total_boxes}</td><td class="right">${(d.total_sqm||0).toFixed(2)}</td><td></td><td class="right">₹${num(fob_inr)}</td></tr>
+  </table>`;
+
+  const fin_block_usd=`<table class="doc-table" style="margin-top:4px">
+    <tr><td>Net Weight</td><td class="right">${num(d.total_net_weight)} kg</td><td>Insurance</td><td class="right">$ ${num(d.insurance_usd||0)}</td></tr>
+    <tr><td>Gross Weight</td><td class="right">${num(d.total_gross_weight)} kg</td><td>Sea Freight</td><td class="right">$ ${num(d.sea_freight_usd||0)}</td></tr>
+    <tr><td></td><td></td><td>Discount</td><td class="right">$ ${num(d.discount_usd||0)}</td></tr>
+    <tr class="doc-total-row"><td colspan="2"></td><td>FOB Value</td><td class="right">$ ${num(fob_usd)}</td></tr>
+  </table>
+  <table class="doc-table" style="margin-top:4px">
+    <tr><td>Invoice Value USD</td><td class="right">$ ${num(fob_usd)}</td></tr>
+    <tr><td>Exchange Rate</td><td class="right">₹ ${exr}</td></tr>
+    <tr><td>Invoice Value INR</td><td class="right">₹ ${num(fob_inr)}</td></tr>
+    <tr><td>IGST ${igst}%</td><td class="right">₹ ${num(igst_inr)}</td></tr>
+  </table>`;
+
+  const sig=`<div style="text-align:right;margin-top:20px;font-size:9pt">
+    <p>FOR ${c.company_name||'AAYU EXIM'}</p>
+    <br/><p>Authorised Signatory</p>
+    <p>Partner Of ${c.company_name||'Aayu Exim'}</p>
+  </div>`;
+
+  const decl=`<p style="font-size:8.5pt;margin-top:12px">
+    <strong>Declaration:</strong> WE INTEND TO CLAIM REWARDS UNDER REMISSION OF DUTIES AND TAXES ON EXPORTED PRODUCTS FROM INDIA SCHEME (RoDTEP) &amp; DBK</p>
+  <p style="font-size:8.5pt;margin-top:6px">
+    <strong>Self Sealing Declaration:</strong> (1) Certified That The Description &amp; Value Of Goods Covered By This Invoice Have Been Checked By Me &amp; That Goods Have Been Packed &amp; Sealed With One Time Seal (OTS) Under My Direct Supervision (2) We Have Follow The Procedure Laid Down In CBEC's Circular No. 426/59/98 CX Dt.12/10/1998 As Amended Against This Shipment</p>`;
+
+  const ctr_table=`<table class="doc-table" style="margin-top:4px;font-size:8.5pt">
+    <tr><th>SR</th><th>Container No</th><th>Line Seal No</th><th>RFID Seal No</th><th>Pallets</th><th>Boxes</th><th>Gross Wt</th></tr>
+    ${ctrs.map(c=>`<tr><td>${c.seq_no}</td><td>${c.container_no||''}</td><td>${c.line_seal_no||''}</td><td>${c.rfid_seal_no||''}</td><td class="center">${c.pallets||0}</td><td class="center">${c.boxes||0}</td><td class="right">${num(c.gross_weight)}</td></tr>`).join('')}
+    <tr class="doc-total-row"><td colspan="4">TOTAL</td><td class="center">${d.total_pallets}</td><td class="center">${d.total_boxes}</td><td class="right">${num(d.total_gross_weight)}</td></tr>
+  </table>`;
+
+  // Pack list
+  const pack_ctr=`<table class="doc-table" style="margin-top:4px;font-size:8.5pt">
+    <tr><th>Container No</th><th>Seal No</th><th>RFID Seal No</th><th>Description</th><th>HSN</th><th>Pallets</th><th>Boxes</th><th>SQM</th><th>Net Wt</th><th>Gross Wt</th></tr>
+    ${ctrs.map(c=>`<tr><td>${c.container_no||''}</td><td>${c.line_seal_no||''}</td><td>${c.rfid_seal_no||''}</td><td>${items[0]?items[0].description:''}</td><td>${items[0]?items[0].hsn_code:''}</td><td class="center">${c.pallets}</td><td class="center">${c.boxes}</td><td class="right">${((c.boxes||0)*(items[0]?parseFloat((items[0].sqm||0)/(items[0].boxes||1)):0)).toFixed(2)}</td><td class="right">${num(c.net_weight)}</td><td class="right">${num(c.gross_weight)}</td></tr>`).join('')}
+    <tr class="doc-total-row"><td colspan="5">TOTAL</td><td class="center">${d.total_pallets}</td><td class="center">${d.total_boxes}</td><td class="right">${(d.total_sqm||0).toFixed(2)}</td><td class="right">${num(d.total_net_weight)}</td><td class="right">${num(d.total_gross_weight)}</td></tr>
+  </table>`;
+
+  return `
+  <div style="display:flex;gap:4px;margin-bottom:16px">
+    <button class="btn btn-outline btn-sm" onclick="switchDocTab('ei')">Export Invoice</button>
+    <button class="btn btn-outline btn-sm" onclick="switchDocTab('pl')">Packing List</button>
+    <button class="btn btn-outline btn-sm" onclick="switchDocTab('ti')">Tax Invoice</button>
+    <button class="btn btn-outline btn-sm" onclick="switchDocTab('ann')">Self-Sealing Annexure</button>
+  </div>
+  <div id="dt-ei" class="doc-preview">
+    ${hdr('EXPORT INVOICE')}${party_section}${goods_hdr_usd}${fin_block_usd}${decl}${sig}
+  </div>
+  <div id="dt-pl" class="doc-preview" style="display:none">
+    ${hdr('PACKING LIST')}${party_section}${pack_ctr}${decl}${sig}
+  </div>
+  <div id="dt-ti" class="doc-preview" style="display:none">
+    ${hdr('TAX INVOICE')}${party_section}${goods_hdr_inr}${fin_block_usd}${decl}${sig}
+  </div>
+  <div id="dt-ann" class="doc-preview" style="display:none">
+    ${hdr('ANNEXURE — SELF SEALING OF CONTAINERS FOR EXPORT','')}
+    <table class="doc-table" style="margin-top:8px">
+      <tr><td><strong>Name &amp; Address of Exporter</strong></td><td>${c.company_name||''}<br/>${c.address_line1||''}, ${c.address_line2||''}<br/>${c.city||''} (${c.state||''}) ${c.country||''}</td></tr>
+      <tr><td>IEC</td><td>${c.iec||''} ${c.iec_authority||''}</td></tr>
+      <tr><td>GSTIN</td><td>${c.gstin||''}</td></tr>
+      <tr><td>BIN</td><td>${d.bin_no||''}</td></tr>
+      <tr><td><strong>Manufacturer</strong></td><td>${m.company_name||''}<br/>${m.address||''}<br/>${m.city||''} ${m.state||''} ${m.pincode||''}</td></tr>
+      <tr><td>Date of Examination</td><td>${fmt(d.invoice_date)}</td></tr>
+      <tr><td>Invoice No &amp; Date</td><td>${d.invoice_no||''} ${fmt(d.invoice_date)}</td></tr>
+      <tr><td>Consignee Abroad</td><td>${b.company_name||''}<br/>${b.address_line1||''}, ${b.address_line2||''}, ${b.city||''}</td></tr>
+    </table>
+    <br/><strong>Container Sealing Details:</strong>${ctr_table}
+    <br/><strong>Self-sealing Permission:</strong> ${d.permission_no||''} Dated ${fmt(d.permission_date)} | Expiry: ${d.permission_expiry||''}<br/>
+    Issuing Authority: ${d.issuing_authority||''}
+    ${decl}${sig}
+  </div>`;
+}
+
+function switchDocTab(tab){
+  ['ei','pl','ti','ann'].forEach(t=>{
+    const el=document.getElementById('dt-'+t);
+    if(el) el.style.display=(t===tab?'block':'none');
+  });
+}
+
+// ── Buyers ──
+async function loadBuyers(){
+  const rows=await fetch(API+'/buyers').then(r=>r.json());
+  document.getElementById('buyers-table').innerHTML=rows.map(b=>`
+    <tr><td>${b.company_name}</td><td>${b.city||'—'}</td><td>${b.country||'—'}</td></tr>`).join('');
+}
+function openBuyerModal(){ document.getElementById('buyer-modal').classList.add('open'); }
+async function saveBuyer(){
+  const data={company_name:document.getElementById('b-name').value.trim(),address_line1:document.getElementById('b-addr1').value,address_line2:document.getElementById('b-addr2').value,city:document.getElementById('b-city').value,country:document.getElementById('b-country').value};
+  if(!data.company_name){toast('Company name required','error');return;}
+  await fetch(API+'/buyers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  toast('Buyer saved','success'); document.getElementById('buyer-modal').classList.remove('open');
+  loadBuyers(); loadRef();
+}
+
+// ── Products ──
+async function loadProducts(){
+  const rows=await fetch(API+'/products').then(r=>r.json());
+  document.getElementById('products-table').innerHTML=rows.map(p=>`
+    <tr><td>${p.description}</td><td>${p.hsn_code||'—'}</td><td>${p.unit||'—'}</td><td>${p.pcs_per_box||'—'}</td><td>${p.sqm_per_box||'—'}</td><td>${p.net_weight_per_box||'—'} kg</td></tr>`).join('');
+}
+function openProductModal(){ document.getElementById('product-modal').classList.add('open'); }
+async function saveProduct(){
+  const data={description:document.getElementById('p-desc').value.trim(),hsn_code:document.getElementById('p-hsn').value,unit:document.getElementById('p-unit').value,pcs_per_box:parseFloat(document.getElementById('p-pcs').value)||null,sqm_per_box:parseFloat(document.getElementById('p-sqm').value)||null,net_weight_per_box:parseFloat(document.getElementById('p-net').value)||null,gross_weight_per_box:parseFloat(document.getElementById('p-gross').value)||null};
+  if(!data.description){toast('Description required','error');return;}
+  await fetch(API+'/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  toast('Product saved','success'); document.getElementById('product-modal').classList.remove('open');
+  loadProducts(); loadRef();
+}
+
+// ── Seed button (for first run) ──
+async function seedDB(){
+  const r=await fetch(API+'/seed',{method:'POST'}).then(r=>r.json());
+  toast(r.message,'success'); loadShipments();
+}
+
+// ── Init ──
+loadRef();
+</script>
+</body>
+</html>
